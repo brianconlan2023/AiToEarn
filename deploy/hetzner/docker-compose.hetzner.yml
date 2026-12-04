@@ -4,8 +4,9 @@ services:
   mongodb:
     image: mongo:latest
     container_name: aitoearn-mongodb
+    mem_limit: 450m  # hard cap so this stack can never starve the live apps on this server
     restart: unless-stopped
-    entrypoint: ["bash", "-c", "openssl rand -base64 756 > /data/mongodb-keyfile && chmod 400 /data/mongodb-keyfile && chown mongodb:mongodb /data/mongodb-keyfile && exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/mongodb-keyfile"]
+    entrypoint: ["bash", "-c", "openssl rand -base64 756 > /data/mongodb-keyfile && chmod 400 /data/mongodb-keyfile && chown mongodb:mongodb /data/mongodb-keyfile && exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/mongodb-keyfile --wiredTigerCacheSizeGB 0.25"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?run deploy/hetzner/setup-secrets.sh}
@@ -24,6 +25,7 @@ services:
   mongodb-rs-init:
     image: mongo:latest
     container_name: aitoearn-mongodb-rs-init
+    mem_limit: 192m  # hard cap so this stack can never starve the live apps on this server
     depends_on:
       mongodb:
         condition: service_started
@@ -35,6 +37,7 @@ services:
   redis:
     image: redis:latest
     container_name: aitoearn-redis
+    mem_limit: 128m  # hard cap so this stack can never starve the live apps on this server
     restart: unless-stopped
     command: redis-server --requirepass ${REDIS_PASSWORD:?run deploy/hetzner/setup-secrets.sh}
     volumes:
@@ -51,6 +54,7 @@ services:
   rustfs:
     image: rustfs/rustfs:latest
     container_name: aitoearn-rustfs
+    mem_limit: 192m  # hard cap so this stack can never starve the live apps on this server
     hostname: rustfs.local
     restart: unless-stopped
     environment:
@@ -72,6 +76,7 @@ services:
   aitoearn-init:
     image: node:lts-alpine
     container_name: aitoearn-init
+    mem_limit: 256m  # hard cap so this stack can never starve the live apps on this server
     restart: "no"
     depends_on:
       mongodb:
@@ -93,6 +98,7 @@ services:
   rustfs-init:
     image: amazon/aws-cli:latest
     container_name: aitoearn-rustfs-init
+    mem_limit: 128m  # hard cap so this stack can never starve the live apps on this server
     depends_on:
       rustfs:
         condition: service_healthy
@@ -114,6 +120,7 @@ services:
     image: aitoearn/aitoearn-ai:latest
     pull_policy: always
     container_name: aitoearn-ai
+    mem_limit: 400m  # hard cap so this stack can never starve the live apps on this server
     restart: unless-stopped
     depends_on:
       mongodb:
@@ -135,6 +142,7 @@ services:
     image: aitoearn/aitoearn-server:latest
     pull_policy: always
     container_name: aitoearn-server
+    mem_limit: 400m  # hard cap so this stack can never starve the live apps on this server
     restart: unless-stopped
     depends_on:
       mongodb:
@@ -158,6 +166,7 @@ services:
     image: aitoearn/aitoearn-web:latest
     pull_policy: always
     container_name: aitoearn-web
+    mem_limit: 300m  # hard cap so this stack can never starve the live apps on this server
     restart: unless-stopped
     depends_on:
       aitoearn-server:
@@ -182,6 +191,7 @@ services:
   nginx:
     image: nginx:alpine
     container_name: aitoearn-nginx
+    mem_limit: 48m  # hard cap so this stack can never starve the live apps on this server
     restart: unless-stopped
     depends_on:
       aitoearn-web:
